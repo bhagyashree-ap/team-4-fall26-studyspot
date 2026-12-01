@@ -61,7 +61,10 @@ No route has a trailing slash, and the application does not redirect one onto th
   "outdoor_seating": false,
   "indoor_seating": null,
   "venue_wifi": null,
-  "opening_hours": null
+  "opening_hours": null,
+  "description": null,
+  "time_limit_minutes": null,
+  "availability": null
 }
 ```
 
@@ -101,6 +104,8 @@ borough names and the database refuses any other. `neighborhood` is the 2020 Nei
 `indoor_seating` is true where a contributor has recorded somewhere to sit inside, false where one has recorded that there is nowhere, and `null` otherwise. 112 true, 13 false, 3,647 unrecorded. It is rare because that is how many contributors have tagged it, and nothing infers it from anything else — not from the category, not from the presence of a sidewalk licence, not from the words in the name.
 
 `opening_hours` is OpenStreetMap's own [opening hours syntax](https://wiki.openstreetmap.org/wiki/Key:opening_hours), served as the raw string: `Mo-Fr 07:00-19:00; Sa-Su 08:00-18:00`. 1,134 spots carry one, all of them cafés — no city source publishes a library's schedule. It is deliberately **not** turned into an "open now" flag, by this API or by the importer. Evaluating the syntax correctly needs a timezone and the public-holiday calendar the syntax can refer to, and telling someone a closed café is open is worse than telling them nothing. A client that wants "open now" has to take that on knowingly.
+
+`description`, `time_limit_minutes` and `availability` are written only by a listing's owner; see [Managing listings](#managing-listings). They are `null` on every imported spot and on any listing whose owner has not set them. They have no filter, no index, and are not searched.
 
 `indoor_seating` has a filter and an index; `venue_wifi` and `opening_hours` have neither, for the reason `outdoor_seating` has neither — they are attributes the API reports rather than ones it narrows on, and an index on a column nothing queries is a write cost for nothing. The asymmetry is deliberate. A filter over a three-state column has to decide what `false` means about the unrecorded majority, and only `indoor_seating` has an answer worth offering: "recorded as having nowhere to sit inside" is a real, if small, thing to ask for. See [Filtering](#filtering) for exactly what each value selects.
 
@@ -550,13 +555,25 @@ benefit.
 
 A business account can list its own study space. A listing is an ordinary spot to every reader: it appears in `GET /spots`, search and facets, in the same summary shape, with an identifier prefixed `listing:`. The owner is not part of that shape.
 
-`POST /listings` takes a JSON body with `name`, `category`, `borough`, `latitude` and `longitude`, and optionally `address`, `neighborhood`, `no_purchase_needed`, `indoor_seating`, `venue_wifi` and `opening_hours`. `PATCH /listings/{id}` takes any subset of the same fields. Both answer with the spot summary. Any other field is rejected with a 422, including the ones the importer derives from city data, such as `subway_station` or `free_public_wifi`. Those stay at their defaults for a listing.
+`POST /listings` takes a JSON body with `name`, `category`, `borough`, `latitude` and `longitude`, and optionally `address`, `neighborhood`, `no_purchase_needed`, `indoor_seating`, `venue_wifi`, `opening_hours`, `description`, `time_limit_minutes` and `availability`. `PATCH /listings/{id}` takes any subset of the same fields, and `null` clears an optional one. Both answer with the spot summary. Any other field is rejected with a 422, including the ones the importer derives from city data, such as `subway_station` or `free_public_wifi`. Those stay at their defaults for a listing.
+
+The three owner-only fields are validated as follows, and an invalid value is rejected with a 422. The database enforces the last two as well.
+
+| Field | Value |
+| --- | --- |
+| `description` | Free text of 1 to 2,000 characters. |
+| `time_limit_minutes` | How long a visitor may stay, as a whole number of minutes from 1 to 1,440. `null` means the owner sets no limit or has not said; the API does not distinguish the two. |
+| `availability` | How much seating is usually free: `plenty`, `limited` or `full`. This is the owner's standing description, not a live count. |
+
+An empty string is rejected for `description` and `availability`; send `null` for no value.
 
 ```shell
 curl -X POST http://localhost:7501/listings \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"name": "Quiet Corner Cafe", "category": "cafe", "borough": "Manhattan",
-       "latitude": 40.7259, "longitude": -73.9946}'
+       "latitude": 40.7259, "longitude": -73.9946,
+       "description": "Long tables by the window and a quiet back room.",
+       "time_limit_minutes": 120, "availability": "limited"}'
 ```
 
 A listing that belongs to another account, and every imported spot, answers 404 to `PATCH` and `DELETE`. `just load-data` replaces only the imported spots, so it keeps listings.

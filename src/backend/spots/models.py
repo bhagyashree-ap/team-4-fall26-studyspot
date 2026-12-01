@@ -54,6 +54,23 @@ class Borough(models.TextChoices):
     STATEN_ISLAND = "Staten Island", "Staten Island"
 
 
+#: Longest description a business owner may give a listing, in characters.
+MAX_LISTING_DESCRIPTION = 2000
+
+#: The bounds of a listing's stay limit, in minutes: at least one minute and at
+#: most a whole day.
+MIN_TIME_LIMIT_MINUTES = 1
+MAX_TIME_LIMIT_MINUTES = 24 * 60
+
+
+class SeatAvailability(models.TextChoices):
+    """How much seating a listing's owner says is usually free."""
+
+    PLENTY = "plenty", "Plenty of seats"
+    LIMITED = "limited", "Limited seats"
+    FULL = "full", "Usually full"
+
+
 class StudySpot(models.Model):
     """One study spot.
 
@@ -277,6 +294,39 @@ class StudySpot(models.Model):
         ),
     )
 
+    #: The next three are written only by a listing's owner; the importer
+    #: leaves them null on every spot it loads.
+    description = models.TextField(
+        blank=True,
+        null=True,
+        max_length=MAX_LISTING_DESCRIPTION,
+        help_text="The owner's own description of the listing. Null when none is given.",
+    )
+
+    time_limit_minutes = models.SmallIntegerField(
+        blank=True,
+        null=True,
+        validators=[
+            MinValueValidator(MIN_TIME_LIMIT_MINUTES),
+            MaxValueValidator(MAX_TIME_LIMIT_MINUTES),
+        ],
+        help_text=(
+            "How long a visitor may stay, in minutes. Null when the owner sets no "
+            "limit or has not said; the two are deliberately not told apart."
+        ),
+    )
+
+    availability = models.CharField(
+        max_length=7,
+        choices=SeatAvailability.choices,
+        blank=True,
+        null=True,
+        help_text=(
+            "How much seating is usually free, as the owner describes it. A standing "
+            "description rather than a live count. Null when the owner has not said."
+        ),
+    )
+
     #: The business account that manages this spot, or null for a spot the
     #: importer took from a city dataset. Null is the common case and means
     #: "nobody on StudySpot manages it", not "unknown".
@@ -359,6 +409,18 @@ class StudySpot(models.Model):
             models.CheckConstraint(
                 condition=models.Q(longitude__gte=-180, longitude__lte=180),
                 name="spots_longitude_range",
+            ),
+            # NULL passes a CHECK, so both stay optional.
+            models.CheckConstraint(
+                condition=models.Q(
+                    time_limit_minutes__gte=MIN_TIME_LIMIT_MINUTES,
+                    time_limit_minutes__lte=MAX_TIME_LIMIT_MINUTES,
+                ),
+                name="spots_time_limit_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(availability__in=SeatAvailability.values),
+                name="spots_availability_known",
             ),
         ]
 
