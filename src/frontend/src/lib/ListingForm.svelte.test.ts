@@ -138,3 +138,107 @@ describe('editing', () => {
 		await expect.element(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
 	});
 });
+
+describe('the description, time limit and seating', () => {
+	const timeLimit = () => page.getByRole('textbox', { name: 'Time limit in minutes (optional)' });
+	const seating = () => page.getByRole('group', { name: 'Seating availability' });
+
+	it('sends what the owner gave when adding', async () => {
+		const { submitted } = setup({ kind: 'unsupported' });
+
+		await fillRequired();
+		await coordinates().fill('40.7259, -73.9946');
+		await page
+			.getByRole('textbox', { name: 'Description (optional)' })
+			.fill('Long tables by the window.');
+		await timeLimit().fill('120');
+		await seating().getByLabelText('Limited seats').click();
+		await page.getByRole('button', { name: 'Add listing' }).click();
+
+		await expect.poll(() => submitted).toHaveLength(1);
+		expect(submitted[0]).toMatchObject({
+			description: 'Long tables by the window.',
+			time_limit_minutes: 120,
+			availability: 'limited'
+		});
+	});
+
+	it('sends null for each when left blank or not sure', async () => {
+		const { submitted } = setup({ kind: 'unsupported' });
+
+		await expect.element(seating().getByLabelText('Not sure')).toBeChecked();
+		await fillRequired();
+		await coordinates().fill('40.7259, -73.9946');
+		await page.getByRole('button', { name: 'Add listing' }).click();
+
+		await expect.poll(() => submitted).toHaveLength(1);
+		expect(submitted[0]).toMatchObject({
+			description: null,
+			time_limit_minutes: null,
+			availability: null
+		});
+	});
+
+	it('refuses a time limit that is not whole minutes, and says so beside it', async () => {
+		const { submitted } = setup({ kind: 'unsupported' });
+
+		await fillRequired();
+		await coordinates().fill('40.7259, -73.9946');
+		await timeLimit().fill('1.5');
+		await page.getByRole('button', { name: 'Add listing' }).click();
+
+		await expect.element(timeLimit()).toHaveAttribute('aria-invalid', 'true');
+		await expect.element(timeLimit()).toHaveAccessibleDescription(/whole minutes from 1 to 1,440/);
+		expect(submitted).toEqual([]);
+	});
+
+	it('starts from the listing when editing', async () => {
+		render(ListingForm, {
+			purpose: 'edit',
+			initial: {
+				...EMPTY_LISTING,
+				name: 'Quiet Corner Cafe',
+				borough: 'Queens',
+				coordinates: '40.746600, -73.700400',
+				description: 'Long tables by the window.',
+				time_limit_minutes: '90',
+				availability: 'full'
+			},
+			onSubmit: async (): Promise<SubmitResult> => ({ kind: 'saved' }),
+			onCancel: () => {}
+		});
+
+		await expect
+			.element(page.getByRole('textbox', { name: 'Description (optional)' }))
+			.toHaveValue('Long tables by the window.');
+		await expect.element(timeLimit()).toHaveValue('90');
+		await expect.element(seating().getByLabelText('Usually full')).toBeChecked();
+	});
+
+	it('shows what the API refused beside each control', async () => {
+		render(ListingForm, {
+			onSubmit: async (): Promise<SubmitResult> => ({
+				kind: 'failed',
+				message: 'The request is invalid.',
+				details: [
+					{ field: 'body.description', message: 'Description refused.', type: null },
+					{ field: 'body.time_limit_minutes', message: 'Time limit refused.', type: null },
+					{ field: 'body.availability', message: 'Seating refused.', type: null }
+				]
+			}),
+			onCancel: () => {},
+			findLocation: async () => ({ kind: 'unsupported' })
+		});
+
+		await fillRequired();
+		await coordinates().fill('40.7259, -73.9946');
+		await page.getByRole('button', { name: 'Add listing' }).click();
+
+		await expect
+			.element(page.getByRole('textbox', { name: 'Description (optional)' }))
+			.toHaveAccessibleDescription('Description refused.');
+		await expect.element(timeLimit()).toHaveAccessibleDescription(/Time limit refused\./);
+		await expect.element(seating()).toHaveAccessibleDescription('Seating refused.');
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+	});
+});
