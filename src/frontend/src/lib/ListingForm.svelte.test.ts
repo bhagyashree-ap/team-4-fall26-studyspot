@@ -7,6 +7,9 @@ import { page } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 
+// The app's global styles, Tailwind included, so a class name that collides
+// with a Tailwind utility shows up here as it does on the real page.
+import '../routes/layout.css';
 import ListingForm from './ListingForm.svelte';
 import type { ListingDraft } from './contract';
 import { EMPTY_LISTING, type SubmitResult } from './listing';
@@ -240,5 +243,14 @@ describe('the description, time limit and seating', () => {
 		await expect.element(timeLimit()).toHaveAccessibleDescription(/Time limit refused\./);
 		await expect.element(seating()).toHaveAccessibleDescription('Seating refused.');
 		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+	});
+});
+
+describe('the category line', () => {
+	it('stays in the form instead of floating over it', async () => {
+		setup({ kind: 'unsupported' });
+
+		const category = page.getByText('Category: Cafe').element();
+		expect(getComputedStyle(category).position).not.toBe('fixed');
 	});
 });

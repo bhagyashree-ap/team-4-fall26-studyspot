@@ -153,7 +153,7 @@
 		</label>
 		{@render problem('name')}
 
-		<p class="fixed">Category: Cafe</p>
+		<p class="category">Category: Cafe</p>
 
 		<label>
 			<span>Address <small>(optional)</small></span>
@@ -326,7 +326,7 @@
 	}
 	small,
 	.hint,
-	.fixed,
+	.category,
 	.notice {
 		color: var(--color-muted);
 		font-size: 0.8125rem;
