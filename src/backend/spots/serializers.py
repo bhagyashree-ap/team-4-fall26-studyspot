@@ -58,6 +58,9 @@ class StudySpotSerializer(serializers.ModelSerializer):
             "indoor_seating",
             "venue_wifi",
             "opening_hours",
+            "description",
+            "time_limit_minutes",
+            "availability",
         ]
 
 
@@ -165,11 +168,15 @@ class ListingSerializer(serializers.ModelSerializer):
             "indoor_seating",
             "venue_wifi",
             "opening_hours",
+            "description",
+            "time_limit_minutes",
+            "availability",
         ]
         # These columns are null when there is no value. Allowing "" as well
         # would give "no value" two spellings.
         extra_kwargs = {
-            name: {"allow_blank": False} for name in ("address", "neighborhood", "opening_hours")
+            name: {"allow_blank": False}
+            for name in ("address", "neighborhood", "opening_hours", "description", "availability")
         }
 
     def to_internal_value(self, data: Any) -> dict[str, Any]:

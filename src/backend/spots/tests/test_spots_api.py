@@ -93,7 +93,8 @@ RECORDS: list[dict[str, Any]] = [
 #: What the API publishes, which is one field more than ``data/spots.json``
 #: stores: `no_purchase_needed` is derived from the category rather than held in
 #: a column, so the snapshot keeps what the city supplied and the contract says
-#: what follows from it.
+#: what follows from it. The last three are written only by a listing's owner,
+#: so the snapshot has no value for them either.
 CONTRACT_FIELDS = {
     "id",
     "name",
@@ -116,6 +117,9 @@ CONTRACT_FIELDS = {
     "indoor_seating",
     "venue_wifi",
     "opening_hours",
+    "description",
+    "time_limit_minutes",
+    "availability",
 }
 
 
